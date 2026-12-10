@@ -9,9 +9,17 @@ import (
 	"golang.org/x/term"
 )
 
-// Key values that are not printable characters.
+// Key is one key press. A printable key is its byte value. Other keys use
+// the constants below, which are outside the byte range.
+type Key int
+
+// Keys that are not printable characters.
 const (
-	KeyCtrlC = 3
+	KeyCtrlC Key = 3
+	KeyUp    Key = 256 + iota
+	KeyDown
+	KeyRight
+	KeyLeft
 )
 
 // Terminal is a raw-mode terminal on stdin and stdout.
@@ -19,6 +27,7 @@ type Terminal struct {
 	fd    int
 	state *term.State
 	out   io.Writer
+	buf   []byte // bytes read from stdin but not yet returned as keys
 }
 
 // Open puts stdin in raw mode, hides the cursor, and clears the screen.
@@ -67,11 +76,26 @@ func (t *Terminal) Print(s string) {
 	t.out.Write(b)
 }
 
-// ReadKey blocks until it reads one byte from stdin.
-func (t *Terminal) ReadKey() (byte, error) {
-	var buf [1]byte
-	if _, err := os.Stdin.Read(buf[:]); err != nil {
-		return 0, err
+// ReadKey blocks until a key is available and returns it. It decodes the
+// arrow key sequences ESC [ A to ESC [ D.
+func (t *Terminal) ReadKey() (Key, error) {
+	for len(t.buf) == 0 {
+		var b [64]byte
+		n, err := os.Stdin.Read(b[:])
+		if err != nil {
+			return 0, err
+		}
+		t.buf = append(t.buf, b[:n]...)
 	}
-	return buf[0], nil
+	if len(t.buf) >= 3 && t.buf[0] == 0x1b && t.buf[1] == '[' {
+		if k, ok := arrows[t.buf[2]]; ok {
+			t.buf = t.buf[3:]
+			return k, nil
+		}
+	}
+	k := Key(t.buf[0])
+	t.buf = t.buf[1:]
+	return k, nil
 }
+
+var arrows = map[byte]Key{'A': KeyUp, 'B': KeyDown, 'C': KeyRight, 'D': KeyLeft}

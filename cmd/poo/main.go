@@ -38,7 +38,7 @@ func run() (err error) {
 
 	moves := 0 // total moves over all levels
 	for i, start := range levels {
-		cleared, err := play(t, start, &moves)
+		cleared, err := play(t, start, i+1, len(levels), &moves)
 		if err != nil || !cleared {
 			return err
 		}
@@ -52,19 +52,19 @@ func run() (err error) {
 	return err
 }
 
-// play runs one level until the player clears it or quits. It returns
+// play runs level num of total until the player clears it or quits. It returns
 // cleared=false when the player quits. On a clear it adds the level's
 // move count (undone moves not counted) to *moves.
-func play(t *tui.Terminal, start *level.Level, moves *int) (cleared bool, err error) {
+func play(t *tui.Terminal, start *level.Level, num, total int, moves *int) (cleared bool, err error) {
 	s := game.NewSession(start)
 	for {
 		t.Clear()
 		t.Print(s.Cur.Render())
+		t.Print(hud(s, num, total))
 		if game.Solved(s.Cur) {
 			*moves += s.Moves
 			return true, nil
 		}
-		t.Print("\nu undo  r restart  q quit\n")
 		k, err := t.ReadKey()
 		if err != nil {
 			return false, err
@@ -83,6 +83,14 @@ func play(t *tui.Terminal, start *level.Level, moves *int) (cleared bool, err er
 		}
 	}
 }
+
+// hud returns the status line and the controls line drawn below the grid.
+func hud(s *game.Session, num, total int) string {
+	return fmt.Sprintf("\nlevel %d/%d  moves %d  pushes %d\n%s\n",
+		num, total, s.Moves, s.Pushes, controls)
+}
+
+const controls = "WASD/arrows move  u undo  r restart  q quit"
 
 // pause prints msg and waits for a key. Ctrl-C returns quit=true.
 func pause(t *tui.Terminal, msg string) (quit bool, err error) {

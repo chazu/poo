@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/chazu/poo/internal/level"
 	"github.com/chazu/poo/internal/tui"
 )
 
@@ -17,6 +18,12 @@ func main() {
 }
 
 func run() (err error) {
+	levels, err := level.All()
+	if err != nil {
+		return err
+	}
+	cur := levels[0].Clone()
+
 	t, err := tui.Open()
 	if err != nil {
 		return err
@@ -30,8 +37,10 @@ func run() (err error) {
 		}
 	}()
 
-	t.Print("poo\n\npress q to quit\n")
 	for {
+		t.Clear()
+		t.Print(cur.Render())
+		t.Print("\npress q to quit\n")
 		k, err := t.ReadKey()
 		if err != nil {
 			return err

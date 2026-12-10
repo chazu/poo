@@ -38,7 +38,7 @@ func run() (err error) {
 
 	moves := 0 // total moves over all levels
 	for i, start := range levels {
-		cleared, err := play(t, start.Clone(), &moves)
+		cleared, err := play(t, start, &moves)
 		if err != nil || !cleared {
 			return err
 		}
@@ -53,27 +53,32 @@ func run() (err error) {
 }
 
 // play runs one level until the player clears it or quits. It returns
-// cleared=false when the player quits. It adds each move to *moves.
-func play(t *tui.Terminal, cur *level.Level, moves *int) (cleared bool, err error) {
+// cleared=false when the player quits. On a clear it adds the level's
+// move count (undone moves not counted) to *moves.
+func play(t *tui.Terminal, start *level.Level, moves *int) (cleared bool, err error) {
+	s := game.NewSession(start)
 	for {
 		t.Clear()
-		t.Print(cur.Render())
-		if game.Solved(cur) {
+		t.Print(s.Cur.Render())
+		if game.Solved(s.Cur) {
+			*moves += s.Moves
 			return true, nil
 		}
-		t.Print("\npress q to quit\n")
+		t.Print("\nu undo  r restart  q quit\n")
 		k, err := t.ReadKey()
 		if err != nil {
 			return false, err
 		}
-		if k == 'q' || k == tui.KeyCtrlC {
+		switch k {
+		case 'q', tui.KeyCtrlC:
 			return false, nil
-		}
-		if d, ok := keyDirs[k]; ok {
-			var r game.Result
-			cur, r = game.Move(cur, d)
-			if r.Moved {
-				*moves++
+		case 'u', 'U':
+			s.Undo()
+		case 'r', 'R':
+			s.Restart()
+		default:
+			if d, ok := keyDirs[k]; ok {
+				s.Move(d)
 			}
 		}
 	}
